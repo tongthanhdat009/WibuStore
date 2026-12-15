@@ -7,14 +7,12 @@ use App\Domain\Orders\OrderService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCheckoutRequest;
 use App\Http\Resources\OrderResource;
-use App\Jobs\PushOrderToOdoo;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Order;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 
 class CartController extends Controller
 {
@@ -92,13 +90,6 @@ class CartController extends Controller
     public function checkout(StoreCheckoutRequest $request, CheckoutService $checkout)
     {
         $order = $checkout->checkout($request->validated(), $request->user()?->id, $request->header('Idempotency-Key', Hash::make(uniqid())));
-
-        // Fail-open: queue sync (test) hay worker down đều không được phá checkout.
-        try {
-            PushOrderToOdoo::dispatch($order->id);
-        } catch (\Throwable $e) {
-            Log::warning('OdooPush dispatch failed: '.$e->getMessage(), ['order' => $order->id ?? null]);
-        }
 
         return (new OrderResource($order->load(['items', 'payments', 'addresses'])))->response()->setStatusCode(201);
     }

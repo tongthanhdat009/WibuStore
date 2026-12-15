@@ -22,6 +22,7 @@ class ExportOrdersTest extends TestCase
         parent::setUp();
         $this->seed(DemoSeeder::class);
         config([
+            'odoo.channel_key' => '',
             'services.odoo.source_token' => 'test-source-token',
             'services.odoo.connector_url' => 'http://odoo.test',
             'services.odoo.webhook_secret' => 'test-secret',

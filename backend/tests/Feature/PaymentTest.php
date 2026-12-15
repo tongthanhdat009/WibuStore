@@ -9,6 +9,7 @@ use App\Models\ProductVariant;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PaymentTest extends TestCase
@@ -18,6 +19,7 @@ class PaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Http::fake();
         $this->seed(RolePermissionSeeder::class);
         $this->seed(DemoSeeder::class);
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\PushOrderToOdoo;
 use App\Models\ActivityLog;
 use App\Models\OdooSyncLog;
 use Illuminate\Http\Request;
@@ -133,10 +134,28 @@ class OdooAdminController extends Controller
         if ($log->status === 'success') {
             return response()->json(['error' => ['code' => 'INVALID_STATE', 'message' => 'Log da thanh cong, khong can retry']], 409);
         }
+        $legacy = str_contains($log->endpoint, '/ingest/');
+        if ($log->order_id && ! $legacy) {
+            $new = (new PushOrderToOdoo($log->order_id))->send($log);
+            if (! $new) {
+                return response()->json(['error' => ['code' => 'INVALID_STATE', 'message' => 'Don hang khong can dong bo lai']], 409);
+            }
+            ActivityLog::record('odoo.retry', 'odoo_sync_log', (string) $new->id, ['from_log' => $log->id], ['status' => $new->status]);
+
+            return response()->json(['data' => [
+                'ok' => $new->status === 'success',
+                'http_status' => $new->http_status,
+                'log_id' => $new->id,
+            ]], $new->status === 'success' ? 200 : 502);
+        }
+        if ($legacy && (filled(config('odoo.channel_key')) || $log->order?->payment_status !== 'paid'
+            || in_array($log->order->order_status, ['cancelled', 'expired'], true))) {
+            return response()->json(['error' => ['code' => 'INVALID_STATE', 'message' => 'Don hang khong can dong bo lai']], 409);
+        }
         $started = (int) (microtime(true) * 1000);
         try {
             $payload = $log->payload ?? [];
-            if (str_contains($log->endpoint, '/ingest/')) {
+            if ($legacy) {
                 // Legacy connector: ky lai HMAC tren raw JSON se gui.
                 $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
                 $sig = hash_hmac('sha256', $json, (string) config('services.odoo.webhook_secret'));

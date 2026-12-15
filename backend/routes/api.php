@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Route;
 // Fallback for unauthenticated redirects (always JSON 401, never HTML).
 Route::get('/login', fn () => response()->json(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Chua dang nhap']], 401))->name('login');
 
+Route::get('/internal/odoo/snapshots', [ExportController::class, 'snapshots']);
+
 Route::prefix('v1')->group(function () {
     // Public catalog
     Route::get('/health', [CatalogController::class, 'health']);

@@ -5,6 +5,7 @@ namespace App\Domain\Orders;
 use App\Domain\Common\Statuses;
 use App\Domain\Inventory\InventoryService;
 use App\Domain\Preorders\PreorderService;
+use App\Jobs\PushOrderToOdoo;
 use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -29,6 +30,10 @@ class OrderService
             }
             if (! Statuses::canTransition($from, $to)) {
                 abort(response()->json(['error' => ['code' => 'INVALID_STATE', 'message' => "Khong the chuyen {$from} -> {$to}"]], 409));
+            }
+            if (in_array($to, ['cancelled', 'expired'], true)) {
+                $this->releaseReservations($order, $actorId);
+                PushOrderToOdoo::schedule($order->id);
             }
             if ($to === 'shipped') {
                 $wh = $this->inventory->defaultWarehouseId();
@@ -65,24 +70,31 @@ class OrderService
                 abort(response()->json(['error' => ['code' => 'INVALID_STATE', 'message' => 'Don khong the huy o trang thai hien tai']], 409));
             }
             $from = $order->order_status;
-            if ($order->checkout_type === 'preorder') {
-                foreach (PreorderReservation::whereIn('order_item_id', $order->items()->pluck('id'))->lockForUpdate()->get() as $r) {
-                    $this->preorders->releaseQuota($r);
-                    $r->update(['status' => 'cancelled']);
-                }
-            } else {
-                $wh = $this->inventory->defaultWarehouseId();
-                foreach ($order->items as $item) {
-                    if ($item->variant_id) {
-                        $this->inventory->release($wh, $item->variant_id, $item->quantity, 'order', (string) $order->id, "release:o{$order->id}:v{$item->variant_id}", $actorId);
-                    }
-                }
-            }
+            $this->releaseReservations($order, $actorId);
             $order->update(['order_status' => 'cancelled']);
+            PushOrderToOdoo::schedule($order->id);
             OrderStatusHistory::create(['order_id' => $order->id, 'from_status' => $from, 'to_status' => 'cancelled', 'reason' => 'cancelled', 'actor_user_id' => $actorId, 'created_at' => now()]);
 
             return $order->fresh();
         });
+    }
+
+    private function releaseReservations(Order $order, ?int $actorId): void
+    {
+        if ($order->checkout_type === 'preorder') {
+            foreach (PreorderReservation::whereIn('order_item_id', $order->items()->pluck('id'))->lockForUpdate()->get() as $reservation) {
+                $this->preorders->releaseQuota($reservation);
+                $reservation->update(['status' => 'cancelled']);
+            }
+
+            return;
+        }
+        $warehouse = $this->inventory->defaultWarehouseId();
+        foreach ($order->items as $item) {
+            if ($item->variant_id) {
+                $this->inventory->release($warehouse, $item->variant_id, $item->quantity, 'order', (string) $order->id, "release:o{$order->id}:v{$item->variant_id}", $actorId);
+            }
+        }
     }
 
     public function expireUnpaid(int $limit = 100): int
@@ -107,6 +119,7 @@ class OrderService
                     }
                 }
                 $o->update(['order_status' => 'expired']);
+                PushOrderToOdoo::schedule($o->id);
                 OrderStatusHistory::create(['order_id' => $o->id, 'from_status' => 'pending', 'to_status' => 'expired', 'reason' => 'reservation expired', 'created_at' => now()]);
                 $count++;
             });

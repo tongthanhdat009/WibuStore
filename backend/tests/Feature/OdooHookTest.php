@@ -27,6 +27,7 @@ class OdooHookTest extends TestCase
         parent::setUp();
         $this->seed(DemoSeeder::class);
         config([
+            'odoo.channel_key' => '',
             'services.odoo.connector_url' => 'http://odoo.test',
             'services.odoo.webhook_secret' => 'test-secret',
         ]);
@@ -53,9 +54,11 @@ class OdooHookTest extends TestCase
         $payment = Payment::where('order_id', $order->id)->firstOrFail();
 
         app(PaymentService::class)->confirm($payment->id, null);
+        app(PaymentService::class)->confirm($payment->id, null);
 
+        Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/ingest/wibu')
-            && $r->hasHeader('X-Signature')
+            && $r->hasHeader('X-Signature', hash_hmac('sha256', $r->body(), 'test-secret'))
             && str_contains($r->body(), $order->order_number));
     }
 

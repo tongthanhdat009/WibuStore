@@ -12,7 +12,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-// TEMP probe vong 5: chung minh checkout (job) + confirm (legacy) cung ban.
 class DualPushProbeTest extends TestCase
 {
     use RefreshDatabase;
@@ -35,7 +34,7 @@ class DualPushProbeTest extends TestCase
         ]);
     }
 
-    public function test_checkout_job_and_paid_hook_both_fire(): void
+    public function test_only_the_direct_channel_fires_after_payment_when_both_are_configured(): void
     {
         $v = ProductVariant::where('sku', 'GSC-MEGUMI-18-STD')->firstOrFail();
         $res = $this->postJson('/api/v1/orders', [
@@ -47,17 +46,15 @@ class DualPushProbeTest extends TestCase
         $res->assertCreated();
         $orderNumber = $res->json('data.order_number');
 
-        // 1. job (sync queue trong test) da ban draft sang :8069.
+        Http::assertNothingSent();
+        $order = Order::where('order_number', $orderNumber)->firstOrFail();
+        $payment = Payment::where('order_id', $order->id)->firstOrFail();
+        app(PaymentService::class)->confirm($payment->id, null);
+        app(PaymentService::class)->confirm($payment->id, null);
+
         Http::assertSent(fn ($r) => str_contains($r->url(), 'odoo-direct.test/api/channel/order_push')
             && str_contains($r->body(), $orderNumber));
 
-        // 2. confirm payment -> legacy hook sang :8090.
-        $order = Order::where('order_number', $orderNumber)->firstOrFail();
-        app(PaymentService::class)->confirm(Payment::where('order_id', $order->id)->firstOrFail()->id, null);
-
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'odoo-legacy.test/ingest/wibu')
-            && str_contains($r->body(), $orderNumber));
-
-        $this->assertSame(2, count(Http::recorded()));
+        Http::assertSentCount(1);
     }
 }

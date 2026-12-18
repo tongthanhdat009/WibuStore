@@ -9,7 +9,7 @@ Application code split by layer: fat domain services (`Domain/`), HTTP glue (`Ht
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `Domain/` | Business logic: Orders, Inventory, Payments, Preorders, Odoo, Common (see `Domain/AGENTS.md`) |
+| `Domain/` | Business logic for orders, inventory, payments, preorders, and AI (see `Domain/AGENTS.md`) |
 | `Http/` | Controllers, middleware, form requests, API resources (see `Http/AGENTS.md`) |
 | `Models/` | 32 Eloquent models (see `Models/AGENTS.md`) |
 | `Jobs/` | Queued order-confirmation mail (see `Jobs/AGENTS.md`) |

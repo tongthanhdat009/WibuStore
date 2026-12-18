@@ -35,12 +35,6 @@ return [
         ],
     ],
 
-    'odoo' => [
-        'connector_url' => env('ODOO_CONNECTOR_URL', 'http://localhost:8090'),
-        'webhook_secret' => env('ODOO_WEBHOOK_SECRET', 'change-me'),
-        'source_token' => env('ODOO_SOURCE_TOKEN', ''),
-    ],
-
     'llm' => [
         'provider' => env('LLM_PROVIDER', 'openai-compatible'),
         'base_url' => env('LLM_BASE_URL', 'http://localhost:20128/v1'),

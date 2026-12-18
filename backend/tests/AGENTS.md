@@ -14,7 +14,7 @@ PHPUnit 12 suites. Run via root `make test` against the Postgres database `wibu_
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `Feature/` | 8 HTTP-level test files: Catalog, Checkout, Payment, Preorder, Rbac, Inventory, OdooHook, Example (see `Feature/AGENTS.md`) |
+| `Feature/` | AI, catalog, checkout, payments, preorders, permissions, inventory, and the home page (see `Feature/AGENTS.md`) |
 | `Unit/` | 1 pure PHPUnit test (see `Unit/AGENTS.md`) |
 
 ## For AI Agents
@@ -26,8 +26,8 @@ PHPUnit 12 suites. Run via root `make test` against the Postgres database `wibu_
 - Every Feature test except `ExampleTest` uses `RefreshDatabase` and seeds `RolePermissionSeeder` (RBAC) plus `DemoSeeder` (catalog rows) in `setUp()`. `RbacTest` seeds only `RolePermissionSeeder`.
 - Tests assert on demo fixtures by slug/SKU: `GSC-MEGUMI-18-STD`, `GSC-GOJO-17-STD`, product slugs `gojo-satoru-unlimited-void-1-7` etc. Renaming those in `DemoSeeder` breaks these suites.
 - Domain rules are asserted through the domain service (`PaymentService::confirm()`, `handleWebhook()`), not only over HTTP.
-- `InventoryTest` and `OdooHookTest` are regression guards for fixes that were silent bugs: the `(int)`-before-`??` cast bug in `InventoryService::defaultWarehouseId()`, the bare `abort()` in `ship()`, the Odoo push running inside the payment transaction, webhook confirmations never reaching Odoo, and a rejected Odoo payload vanishing without a log line.
-- `Http::fake()` appends stubs and the FIRST match wins — a second `Http::fake()` for the same URL is shadowed by the first. `OdooHookTest` therefore registers one stub in `setUp()` and varies the status through `$this->odooStatus`.
+- `InventoryTest` checks how `InventoryService` selects the default warehouse and how `ship()` reports missing stock.
+- `Http::fake()` appends stubs. The first matching stub handles the request.
 
 ### Testing Requirements
 - `make test` (all suites) and `make pint` (style gate, `./vendor/bin/pint --test`) before handing work back.

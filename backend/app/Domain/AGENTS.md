@@ -13,9 +13,8 @@ Business-logic layer: fat services, HTTP glue stays in controllers. Money is int
 | `Orders/CheckoutService.php` | Preview/calc + checkout, idempotency, coupon/shipping/discount |
 | `Orders/OrderService.php` | Order status transitions, cancel, expire-unpaid sweep |
 | `Inventory/InventoryService.php` | Reserve/release/ship/adjust stock, movement ledger |
-| `Payments/PaymentService.php` | Confirm/reject, webhook dedupe, order reconcile, preorder sync, Odoo push (post-commit) |
+| `Payments/PaymentService.php` | Confirm or reject payments, deduplicate webhooks, reconcile orders, and update preorders |
 | `Preorders/PreorderService.php` | Campaign window, quota hold, deposit/balance lifecycle |
-| `Odoo/OdooHookService.php` | Outbound "order paid" webhook to the Odoo connector |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -23,7 +22,6 @@ Business-logic layer: fat services, HTTP glue stays in controllers. Money is int
 | `Ai/` | Single LLM entrypoint `LlmService` (see `Ai/AGENTS.md`) |
 | `Common/` | Status constants shared by every service (see `Common/AGENTS.md`) |
 | `Inventory/` | Stock levels + movement ledger (see `Inventory/AGENTS.md`) |
-| `Odoo/` | Fire-and-forget paid-order hook (see `Odoo/AGENTS.md`) |
 | `Orders/` | Checkout + order lifecycle (see `Orders/AGENTS.md`) |
 | `Payments/` | Payment lifecycle + reconciliation (see `Payments/AGENTS.md`) |
 | `Preorders/` | Preorder campaigns + reservations (see `Preorders/AGENTS.md`) |
@@ -36,7 +34,7 @@ Business-logic layer: fat services, HTTP glue stays in controllers. Money is int
 - Money = integer VND only: no floats, no decimals; cast with `(int)` at the boundary.
 - Domain errors abort with `abort(response()->json(['error' => ['code' => 'X', 'message' => '...']], $status))` — keep that shape (409 `INVALID_STATE` / `INSUFFICIENT_STOCK`, 422 `VALIDATION_ERROR`).
 - Row locks: `lockForUpdate()` on orders, payments, inventory levels, campaigns. Lock in a stable order to avoid deadlocks.
-- Third-party HTTP calls happen **after** the `DB::transaction` closure closes, never inside it — the Odoo POST used to hold the payment row lock for up to its 5s timeout.
+- Make third-party HTTP calls after `DB::transaction` returns to avoid holding row locks during network requests.
 - `InventoryService` and `PreorderService` open no transaction of their own — they run inside the caller's.
 - `checkout_type=preorder` and `regular` are mutually exclusive stock paths: campaign quota vs inventory reserve.
 - Status transitions are table-driven (`Statuses::canTransition`) — extend the table, do not inline status checks.
@@ -44,7 +42,7 @@ Business-logic layer: fat services, HTTP glue stays in controllers. Money is int
 ### Testing Requirements
 - `make test` from repo root (phpunit, db `wibu_store_test`); `make pint` style gate. Never invoke `php artisan` directly — the root `Makefile` owns the PHP binary and `pdo_pgsql` setup.
 - Assert domain rules through the service, not only through HTTP (see `backend/tests/AGENTS.md`).
-- Suites touching this layer: `Feature/CheckoutTest.php`, `Feature/PaymentTest.php`, `Feature/PreorderTest.php`, `Feature/OdooHookTest.php`.
+- Test the domain with `Feature/CheckoutTest.php`, `Feature/PaymentTest.php`, `Feature/InventoryTest.php`, and `Feature/PreorderTest.php`.
 
 ### Common Patterns
 - Idempotency keys: `idempotency_keys` (checkout scope), `inventory_movements.idempotency_key`, `payments.idempotency_key`, `payment_events (provider, event_id)` — all backed by unique indexes.
@@ -55,7 +53,7 @@ Business-logic layer: fat services, HTTP glue stays in controllers. Money is int
 
 ### Internal
 - `App\Models\*` — `Order`, `OrderItem`, `OrderAddress`, `OrderStatusHistory`, `Payment`, `PaymentEvent`, `InventoryLevel`, `InventoryMovement`, `PreorderCampaign`, `PreorderReservation`, `Coupon`, `ActivityLog`
-- Sibling services — `InventoryService`, `PreorderService`, `OrderService`, `PaymentService`, `OdooHookService`
+- The domain services share `InventoryService`, `PreorderService`, `OrderService`, and `PaymentService`.
 
 ### External
 - `laravel/framework` — `DB`, `Http`, `Log`, `Str`

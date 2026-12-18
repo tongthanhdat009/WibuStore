@@ -3,21 +3,16 @@
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogController;
 use App\Http\Controllers\Api\V1\Admin\AdminCmsController;
 use App\Http\Controllers\Api\V1\Admin\AdminOperationsController;
-use App\Http\Controllers\Api\V1\Admin\OdooAdminController;
 use App\Http\Controllers\Api\V1\Admin\RbacController;
 use App\Http\Controllers\Api\V1\AiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
-use App\Http\Controllers\Api\V1\Internal\CatalogImportController;
-use App\Http\Controllers\Api\V1\Internal\ExportController;
 use App\Http\Controllers\Api\V1\Public\CatalogController;
 use App\Http\Controllers\Api\V1\Public\ReviewController;
 use Illuminate\Support\Facades\Route;
 
 // Fallback for unauthenticated redirects (always JSON 401, never HTML).
 Route::get('/login', fn () => response()->json(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Chua dang nhap']], 401))->name('login');
-
-Route::get('/internal/odoo/snapshots', [ExportController::class, 'snapshots']);
 
 Route::prefix('v1')->group(function () {
     // Public catalog
@@ -62,10 +57,6 @@ Route::prefix('v1')->group(function () {
 
     // Webhooks (no CSRF/session; provider signature verified at gateway level in prod)
     Route::post('/webhooks/payments/{provider}', [AdminOperationsController::class, 'webhook']);
-
-    // Internal export cho odoo-connector-service (server-to-server, header token)
-    Route::get('/internal/export/orders', [ExportController::class, 'orders'])->middleware('source');
-    Route::post('/internal/import/catalog', [CatalogImportController::class, 'catalog'])->middleware('source');
 
     // Customer account
     Route::middleware('auth:sanctum')->group(function () {
@@ -139,10 +130,5 @@ Route::prefix('v1')->group(function () {
         Route::patch('/staff/{id}', [RbacController::class, 'updateStaff'])->middleware('perm:users.manage');
         Route::delete('/staff/{id}', [RbacController::class, 'destroyStaff'])->middleware('perm:users.manage');
         Route::match(['get', 'patch'], '/settings', [AdminCmsController::class, 'settings'])->middleware('perm:settings.manage');
-
-        Route::get('/odoo/status', [OdooAdminController::class, 'status'])->middleware('perm:settings.manage');
-        Route::get('/odoo/logs', [OdooAdminController::class, 'logs'])->middleware('perm:settings.manage');
-        Route::post('/odoo/test', [OdooAdminController::class, 'test'])->middleware('perm:settings.manage');
-        Route::post('/odoo/retry', [OdooAdminController::class, 'retry'])->middleware('perm:settings.manage');
     });
 });

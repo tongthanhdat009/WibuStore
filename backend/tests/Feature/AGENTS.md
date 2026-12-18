@@ -4,18 +4,17 @@
 # Feature
 
 ## Purpose
-HTTP-level tests against the real `/api/v1` routes and a migrated Postgres database. 8 files, 19 test methods.
+HTTP-level tests against the real `/api/v1` routes and a migrated Postgres database.
 
 ## Key Files
 | File | Description |
 |------|-------------|
 | `CatalogTest.php` | Listing shows only active+published products; detail, filters, categories and the home CMS page; category filter matches the storefront slug; availability reflects stock and pre-order campaigns |
 | `CheckoutTest.php` | Checkout reserves stock and snapshots SKU; oversell rejected; cancel releases the reservation exactly once |
-| `PaymentTest.php` | Payment confirm is idempotent; webhook replay is deduped |
+| `PaymentTest.php` | Payment confirmation, webhook replay, rollback, cancellation, refunds, preorder balances, and absence of outbound HTTP requests |
 | `PreorderTest.php` | Pre-order quota enforced; physical stock never touched |
 | `RbacTest.php` | Admin routes require auth + permission; guest order lookup without proof leaks nothing |
 | `InventoryTest.php` | Default warehouse is created when missing and reused when present; `ship()` returns the `{error:{code,message}}` contract |
-| `OdooHookTest.php` | Confirm and webhook both push the paid order to Odoo; replay is deduped and does not push twice; a 5xx answer is logged |
 | `ExampleTest.php` | Laravel scaffolding — `GET /` returns 200 (no `RefreshDatabase`) |
 
 ## For AI Agents
@@ -35,7 +34,6 @@ HTTP-level tests against the real `/api/v1` routes and a migrated Postgres datab
   - `CatalogTest::test_availability_reflects_stock_and_preorder_campaigns` — the Gojo product (open pre-order campaign) is `pre_order`, Megumi is `in_stock`, and draining its `inventory_levels` row flips it to `sold_out`.
   - `InventoryTest::test_default_warehouse_is_created_when_missing` — renames the `default` warehouse to `default-old` (it cannot be deleted: `inventory_levels` restricts on `warehouse_id`), then asserts `defaultWarehouseId()` creates it and returns a real id. Regression guard for the `(int)`-before-`??` precedence bug.
   - `InventoryTest::test_ship_without_inventory_level_returns_error_contract` — catches the `HttpResponseException` and asserts status 409 with `error.code == INVALID_STATE`.
-  - `OdooHookTest` — `confirm()` and `handleWebhook()` each push exactly one request to `http://odoo.test/ingest/wibu` carrying the `X-Signature` header and the order number in the body; a replayed webhook returns `deduped=true` and sends nothing more; a 500 answer is asserted via `Log::shouldHaveReceived('warning')`.
 - Fixtures come from `DemoSeeder`: SKUs `GSC-GOJO-17-STD` / `GSC-MEGUMI-18-STD`, 20 units on hand per variant, coupon `WIBU10`, open pre-order campaign on the Gojo variant.
 - `RbacTest` is the only place `User::factory()` is used — it attaches roles from `RolePermissionSeeder` and acts via `actingAs()` (stateful Sanctum session).
 

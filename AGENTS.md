@@ -31,10 +31,9 @@ Mono-repo anime figure/collectibles e-commerce: Astro storefront (`frontend/`, :
 - DB is shared external Postgres on `127.0.0.1:5432` (user `app`, db `wibu_store` / `wibu_store_test`). It is NOT in `infra/compose.yaml`.
 - Money = integer VND everywhere; error contract `{error:{code,message}}`.
 - Don't commit secrets; `backend/.env` gitignored.
-- Odoo integration is one-way: backend → Odoo connector (`ODOO_CONNECTOR_URL`, default `http://localhost:8090`) via `Domain/Odoo/OdooHookService`, signed with `ODOO_WEBHOOK_SECRET`. Fire-and-forget — failures are logged, never thrown.
 
 ### Testing Requirements
-- `make test` (phpunit, `wibu_store_test`, 19 tests) before backend changes. `make pint` for style.
+- Run `make test` against `wibu_store_test` before backend changes. Run `make pint` for style.
 - Frontend: `pnpm build` in respective dir; storefront build needs API up for full prerender.
 
 ### Common Patterns
@@ -46,7 +45,6 @@ Mono-repo anime figure/collectibles e-commerce: Astro storefront (`frontend/`, :
 ### Internal
 - `frontend/` → `backend/` `/api/v1` via `PUBLIC_API_URL` (default `http://localhost:8000`)
 - `frontend-admin/` → `backend/` `/api/v1/admin` via `PUBLIC_API_URL` (Sanctum + `perm:*`)
-- `backend/` → Odoo connector `/ingest/wibu` (optional, config-gated)
 
 ### External
 - Postgres + `pg_trgm`/`uuid-ossp` (external, shared), Node 20+pnpm, tmux, PHP 8.3+ with `pdo_pgsql`

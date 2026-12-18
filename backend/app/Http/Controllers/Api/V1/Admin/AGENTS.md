@@ -25,7 +25,7 @@ Back-office endpoints under `/api/v1/admin`. Every route carries `auth:sanctum` 
 - `AdminCatalogController::publish` refuses to publish a product with no active variant or no media (422 `VALIDATION_ERROR`); `archive` only flips `status` to `archived`.
 - `AdminCmsController::deleteMedia` refuses to delete an asset still referenced by `product_media` (409 `INVALID_STATE`).
 - `AdminCmsController::media` POST stores the upload on `config('filesystems.default')` and writes a `media_assets` row with a sha256 checksum; the key layout is `<visibility>/products/YYYY/MM/<uuid>.<ext>`.
-- `AdminOperationsController::webhook` is the only unauthenticated admin action — it is declared outside the `admin` prefix group in `routes/api.php` and is CSRF-exempt (`api/v1/webhooks/*`). It delegates to `PaymentService::handleWebhook()`, which writes a `payment.webhook` activity log and pushes the order to Odoo when the event actually confirms a payment.
+- `AdminOperationsController::webhook` is the only unauthenticated admin action. Its route sits outside the `admin` prefix group and uses the CSRF exemption for `api/v1/webhooks/*`. `PaymentService::handleWebhook()` records `payment.webhook` once per event.
 - `AdminOperationsController` constructor-injects `PreorderService`; `OrderService`, `InventoryService` and `PaymentService` are method-injected per action.
 - Postgres-only SQL: `ilike` filters and `date_trunc` in `salesReport`. The app does not run on MySQL/SQLite.
 - `AdminOperationsController::adjust` requires a non-zero `delta_on_hand` and a `reason`; the warehouse defaults to `InventoryService::defaultWarehouseId()`, which creates the `default` warehouse row when it is missing.

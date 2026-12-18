@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\ForceJson;
 use App\Http\Middleware\RequirePermission;
-use App\Http\Middleware\RequireSourceToken;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -26,13 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         $middleware->validateCsrfTokens(except: [
             'api/v1/webhooks/*',
-            'api/v1/internal/*',
             'api/v1/ai/*',
         ]);
         $middleware->append(HandleCors::class);
         $middleware->alias([
             'perm' => RequirePermission::class,
-            'source' => RequireSourceToken::class,
         ]);
         $middleware->appendToGroup('api', ForceJson::class);
     })

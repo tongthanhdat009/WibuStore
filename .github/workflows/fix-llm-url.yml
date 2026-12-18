@@ -37,4 +37,4 @@ jobs:
           head -c 300 /tmp/ai-smoke.json; echo
       - name: Check other local endpoints
         run: |
-          (ss -ltn 2>/dev/null | grep -E ':(8090|8069|20128|5432|6379|3308) ' || echo "no match") || true
+          (ss -ltn 2>/dev/null | grep -E ':(20128|5432|6379|3308) ' || echo "no match") || true

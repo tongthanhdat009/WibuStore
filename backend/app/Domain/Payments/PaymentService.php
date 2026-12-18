@@ -3,7 +3,6 @@
 namespace App\Domain\Payments;
 
 use App\Domain\Preorders\PreorderService;
-use App\Jobs\PushOrderToOdoo;
 use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\Payment;
@@ -120,8 +119,5 @@ class PaymentService
             default => 'partially_paid',
         };
         $order->update(['paid_amount' => $net, 'payment_status' => $status]);
-        if ($order->wasChanged('payment_status') && in_array($status, ['paid', 'refunded'], true)) {
-            PushOrderToOdoo::schedule($order->id);
-        }
     }
 }

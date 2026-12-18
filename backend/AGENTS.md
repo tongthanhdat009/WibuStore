@@ -24,7 +24,7 @@ Laravel 13 REST API (`/api/v1`). Sanctum stateful session auth, per-permission a
 |-----------|---------|
 | `app/` | Domain services, controllers, models (see `app/AGENTS.md`) |
 | `bootstrap/` | App bootstrap: routing, middleware, error rendering (see `bootstrap/AGENTS.md`) |
-| `config/` | 12 Laravel configs (db, sanctum, cors, odoo services...) (see `config/AGENTS.md`) |
+| `config/` | Database, Sanctum, CORS, and service settings (see `config/AGENTS.md`) |
 | `database/` | 12 migrations + 6 seeders + 1 factory (see `database/AGENTS.md`) |
 | `docs/` | API contract (see `docs/AGENTS.md`) |
 | `resources/` | Blade views + Tailwind CSS/JS entry (see `resources/AGENTS.md`) |
@@ -52,7 +52,6 @@ Laravel 13 REST API (`/api/v1`). Sanctum stateful session auth, per-permission a
 ## Dependencies
 
 ### Internal
-- `app/Domain/Odoo/OdooHookService.php` reads `config('services.odoo.connector_url')` and `config('services.odoo.webhook_secret')` — renaming those keys silently breaks the Odoo push.
 - `resources/views/pdf/invoice.blade.php` is rendered by `CartController::invoice()` for `GET /orders/{publicId}/invoice`.
 
 ### External
